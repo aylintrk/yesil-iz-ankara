@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'device.dart';
+import 'location_picker.dart';
 import 'recycling.dart';
 import 'reports.dart';
 
@@ -305,7 +306,20 @@ class _ReportScreenState extends State<ReportScreen> {
               style: const TextStyle(fontSize: 13),
             ),
           ),
-          TextButton(onPressed: _locating ? null : _locate, child: const Text('GPS ile güncelle')),
+        ]),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(onPressed: _locating ? null : _locate, icon: const Icon(Icons.my_location), label: const Text('GPS konumum'))),
+          const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final p = await pickLocationOnMap(context, initial: _location);
+                if (p != null && mounted) setState(() => _location = p);
+              },
+              icon: const Icon(Icons.map_outlined),
+              label: const Text('Haritadan seç'),
+            ),
+          ),
         ]),
         const SizedBox(height: 12),
         FilledButton.icon(onPressed: _send, icon: const Icon(Icons.send), label: const Padding(padding: EdgeInsets.all(12), child: Text('Bildirimi kaydet'))),

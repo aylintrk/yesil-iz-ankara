@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yesil_iz_ankara/eco_screens.dart';
+import 'package:yesil_iz_ankara/location_picker.dart';
 import 'package:yesil_iz_ankara/main.dart';
 import 'package:yesil_iz_ankara/recycling.dart';
 
@@ -69,5 +70,31 @@ void main() {
     await t.pumpWidget(const MaterialApp(home: WasteGuideScreen(points: [], position: LatLng(39.92, 32.86))));
     await t.scrollUntilVisible(find.text('Resmî haritalar'), 200);
     expect(find.text('DOA – Nereye İade Ederim?'), findsOneWidget);
+  });
+
+  testWidgets('Haritadan konum seçme: seçilen konum geri döner', (t) async {
+    LatLng? result;
+    await t.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async => result = await pickLocationOnMap(context, initial: const LatLng(39.93, 32.85)),
+          child: const Text('aç'),
+        ),
+      ),
+    ));
+    await t.tap(find.text('aç'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('Bu konumu seç'), findsOneWidget);
+    await t.tap(find.text('Bu konumu seç'));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(result, isNotNull);
+    expect(result!.latitude, closeTo(39.93, 0.001));
+  });
+
+  testWidgets('Sorun bildir ekranında Haritadan seç butonu var', (t) async {
+    await t.pumpWidget(const MaterialApp(home: ReportScreen(initialLocation: LatLng(39.92, 32.86))));
+    await t.scrollUntilVisible(find.text('Haritadan seç'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Haritadan seç'), findsOneWidget);
   });
 }

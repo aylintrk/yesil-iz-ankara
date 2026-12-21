@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import 'criteria.dart';
 import 'device.dart';
 import 'eco_screens.dart';
+import 'location_picker.dart';
 import 'recycling.dart';
 import 'reports.dart';
 import 'models.dart';
@@ -702,6 +703,17 @@ class _AddObjectScreenState extends State<AddObjectScreen> {
     }
   }
 
+  Future<void> _pickOnMap() async {
+    final lat = double.tryParse(_lat.text.replaceAll(',', '.'));
+    final lon = double.tryParse(_lon.text.replaceAll(',', '.'));
+    final picked = await pickLocationOnMap(context, initial: lat != null && lon != null ? LatLng(lat, lon) : null);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _lat.text = picked.latitude.toStringAsFixed(6);
+      _lon.text = picked.longitude.toStringAsFixed(6);
+    });
+  }
+
   @override
   void dispose() {
     _name.dispose();
@@ -775,7 +787,11 @@ class _AddObjectScreenState extends State<AddObjectScreen> {
           const SizedBox(height: 18),
           const Text('Konum', style: TextStyle(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
-          FilledButton.icon(onPressed: _gettingLocation ? null : _getLocation, icon: _gettingLocation ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.my_location), label: const Text('GPS konumumu al')),
+          Row(children: [
+            Expanded(child: FilledButton.icon(onPressed: _gettingLocation ? null : _getLocation, icon: _gettingLocation ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.my_location), label: const Text('GPS konumum'))),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton.icon(onPressed: _pickOnMap, icon: const Icon(Icons.map_outlined), label: const Text('Haritadan seç'))),
+          ]),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(child: TextFormField(controller: _lat, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'Enlem', border: OutlineInputBorder()))),
