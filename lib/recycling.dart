@@ -199,6 +199,6 @@ out center tags;
 }
 
 /// İki nokta arası mesafe (metre)
-double metersBetween(LatLng a, LatLng b) => Distance().as(LengthUnit.Meter, a, b);
+double metersBetween(LatLng a, LatLng b) => const Distance().as(LengthUnit.Meter, a, b);
 
 String formatDistance(double m) => m < 1000 ? '${m.round()} m' : '${(m / 1000).toStringAsFixed(1)} km';

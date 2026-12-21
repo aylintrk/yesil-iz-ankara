@@ -8,6 +8,7 @@ if errorlevel 1 (
 if not exist android (
   flutter create --platforms=android --org org.yesilizankara --project-name yesil_iz_ankara .
   if errorlevel 1 exit /b 1
+  if exist test\widget_test.dart del test\widget_test.dart
 )
 python scripts\patch_android.py
 if errorlevel 1 exit /b 1

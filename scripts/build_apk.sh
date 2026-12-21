@@ -8,6 +8,7 @@ fi
 
 if [ ! -d android ]; then
   flutter create --platforms=android --org org.yesilizankara --project-name yesil_iz_ankara .
+  rm -f test/widget_test.dart
 fi
 
 python3 scripts/patch_android.py

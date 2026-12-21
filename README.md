@@ -48,6 +48,7 @@ Telefonda: Ayarlar → Telefon hakkında → "Yapım numarası"na 7 kez dokun �
 Telefonu USB ile bağla, proje klasöründe:
 ```bash
 flutter create --platforms=android --org org.yesilizankara --project-name yesil_iz_ankara .   # ilk seferde
+rm -f test/widget_test.dart                                                                    # ilk seferde
 python3 scripts/patch_android.py                                                               # ilk seferde
 flutter pub get
 flutter run          # uygulama telefonda açılır; kodu kaydedip terminalde "r" → değişiklik anında görünür
