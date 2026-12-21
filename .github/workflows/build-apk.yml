@@ -1,0 +1,51 @@
+name: Build Yeşil İz Ankara APK
+
+# Her push'ta (tüm branch'lerde) ve elle "Run workflow" ile çalışır.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kaynak kodu al
+        uses: actions/checkout@v4
+
+      - name: Java kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Flutter kur
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Android projesini hazırla
+        run: flutter create --platforms=android --org org.yesilizankara --project-name yesil_iz_ankara .
+
+      - name: Android izinlerini ayarla
+        run: python3 scripts/patch_android.py
+
+      - name: Paketleri indir
+        run: flutter pub get
+
+      - name: Kodu kontrol et (hata varsa burada görünür)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: APK derle
+        run: flutter build apk --release
+
+      - name: APK dosyasını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: yesil-iz-ankara-apk
+          path: build/app/outputs/flutter-apk/app-release.apk

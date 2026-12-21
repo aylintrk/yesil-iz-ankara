@@ -1,0 +1,19 @@
+# Flutter / Dart derleme çıktıları
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock.bak
+# flutter create ile her derlemede yeniden üretilir
+android/
+ios/
+linux/
+macos/
+windows/
+web/
+test/widget_test.dart
+# IDE
+.idea/
+*.iml
+.vscode/
