@@ -11,7 +11,11 @@ void main() {
 
   testWidgets('Ana ekran açılıyor, 3 buton ve sekmeler var', (t) async {
     await t.pumpWidget(const YesilIzApp());
-    await t.pump(const Duration(milliseconds: 300));
+    // Gömülü nokta dosyası gerçek I/O ile okunur; yükleme bitene kadar bekle.
+    for (var i = 0; i < 50 && find.text('Nereye\natarım?').evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await t.pump(const Duration(milliseconds: 100));
+    }
     expect(find.text('Nereye\natarım?'), findsOneWidget);
     expect(find.text('Sorun\nbildir'), findsOneWidget);
     await t.tap(find.text('Kayıtlar'));
