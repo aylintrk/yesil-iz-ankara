@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yesil_iz_ankara/community.dart';
 import 'package:yesil_iz_ankara/eco_screens.dart';
+import 'package:yesil_iz_ankara/place_screen.dart';
 import 'package:yesil_iz_ankara/location_picker.dart';
 import 'package:yesil_iz_ankara/main.dart';
 import 'package:yesil_iz_ankara/recycling.dart';
@@ -96,5 +98,54 @@ void main() {
     await t.pumpWidget(const MaterialApp(home: ReportScreen(initialLocation: LatLng(39.92, 32.86))));
     await t.scrollUntilVisible(find.text('Haritadan seç'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Haritadan seç'), findsOneWidget);
+  });
+
+  test('Hızlı kontrol puanı: "?" cevaplar puana katılmaz', () {
+    expect(quickScore({'own_cup': true, 'no_plastic': false, 'free_water': null}), 50);
+    expect(quickScore({'own_cup': null}), isNull);
+  });
+
+  Review rv(String uid, double s, {Map<String, bool?> q = const {}}) =>
+      Review(placeId: 'p', uid: uid, authorName: uid, score: s, mode: 'quick', quick: q);
+
+  test('Yeşil Yıldız: 90+ ortalama ve en az 3 değerlendirme', () {
+    expect(summarize([rv('a', 95), rv('b', 92)]).star, isFalse); // 2 kişi yetmez
+    expect(summarize([rv('a', 95), rv('b', 92), rv('c', 90)]).star, isTrue);
+    expect(summarize([rv('a', 95), rv('b', 92), rv('c', 60)]).star, isFalse); // ortalama 82
+  });
+
+  test('Hızlı kontrol rozeti: en az 2 evet ve evetler hayırlardan fazla', () {
+    final s = summarize([
+      rv('a', 100, q: {'own_cup': true}),
+      rv('b', 100, q: {'own_cup': true}),
+      rv('c', 0, q: {'own_cup': false, 'free_water': true}),
+    ]);
+    expect(s.badges, contains('☕ Kendi bardağın'));
+    expect(s.badges.any((b) => b.contains('Su doldurma')), isFalse); // tek evet yetmez
+  });
+
+  testWidgets('Hızlı kontrol ekranı cevapları döndürür', (t) async {
+    Map<String, bool?>? out;
+    await t.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async => out = await Navigator.of(context).push<Map<String, bool?>>(
+            MaterialPageRoute(builder: (_) => const QuickCheckScreen(placeName: 'Test Kafe')),
+          ),
+          child: const Text('aç'),
+        ),
+      ),
+    ));
+    await t.tap(find.text('aç'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Evet').first);
+    await t.pump();
+    // liste uzun: puan satırı ekranın altında, görünür olana kadar kaydır
+    await t.scrollUntilVisible(find.text('Hızlı puan: 100/100'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Hızlı puan: 100/100'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Devam'), 300, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('Devam'));
+    await t.pumpAndSettle();
+    expect(out?['own_cup'], isTrue);
   });
 }

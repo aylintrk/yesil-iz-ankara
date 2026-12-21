@@ -73,3 +73,15 @@ flutter build apk --release   # paylaşılacak APK: build/app/outputs/flutter-ap
 - Geri dönüşüm noktaları © OpenStreetMap katkıcıları (ODbL) — gönüllü verisidir, eksik/yanlış olabilir.
 - Puanlar vatandaş öz değerlendirmesidir; resmî sertifika değildir.
 - Yayına çıkmadan önce KVKK aydınlatma metni, fotoğraf güvenliği (yüz/plaka bulanıklaştırma) ve moderasyon gerekir.
+
+## Sürüm 0.5 – Topluluk (Firebase)
+- Takma adla (anonim) giriş; e-posta/şifre yok.
+- Herkesin görebildiği yerler ve yorumlar (Google Haritalar gibi): ortalama puan, kaç kişinin değerlendirdiği.
+- Kafeler için 30 saniyelik **hızlı yeşil kontrol** (6 evet/hayır sorusu) + rozetler (☕ Kendi bardağın, 🚰 Su doldurma…).
+- 🌟 **Yeşil Yıldız**: ortalama ≥ 90 ve en az 3 değerlendirme. 📜 **Sıfır Atık Belgeli**: yalnızca yönetici Firebase konsolundan
+  `places/<id>` belgesine `certified: true` (boolean) ekleyerek verir.
+- Uygunsuz yorum bildirme: 3 farklı kişi bildirince yorum gizlenir. Yönetici konsoldan silebilir.
+- Sorun bildirimleri herkese görünür; yalnızca bildiren kişi "çözüldü" işaretleyebilir/silebilir.
+- Fotoğraflar paylaşılmaz, telefonda kalır.
+- Güvenlik kuralları: `firestore.rules` (Firebase konsolu → Firestore → Rules'a yapıştırılır).
+- İnternet/Firebase yoksa uygulama yerel modda çalışmaya devam eder.

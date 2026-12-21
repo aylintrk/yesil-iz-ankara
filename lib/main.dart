@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,8 +8,10 @@ import 'package:latlong2/latlong.dart';
 
 import 'criteria.dart';
 import 'device.dart';
+import 'community.dart';
 import 'eco_screens.dart';
 import 'location_picker.dart';
+import 'place_screen.dart';
 import 'recycling.dart';
 import 'reports.dart';
 import 'models.dart';
@@ -19,6 +22,7 @@ const LatLng ankaraCenter = LatLng(39.9255, 32.8663);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Community.instance.init(); // bulut bağlantısı yoksa yerel modda devam eder
   runApp(const YesilIzApp());
 }
 
@@ -66,10 +70,67 @@ class _HomePageState extends State<HomePage> {
   bool _showPoints = true;
   bool _showReports = true;
 
+  // Ortak (bulut) veriler
+  List<Place> _places = [];
+  Map<String, List<Review>> _reviewsByPlace = {};
+  List<SharedReport> _sharedReports = [];
+  final List<StreamSubscription<dynamic>> _subs = [];
+
   @override
   void initState() {
     super.initState();
     _load();
+    _listenCommunity();
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  void _listenCommunity() {
+    final c = Community.instance;
+    if (!c.ready) return;
+    _subs.add(c.places().listen((v) => setState(() => _places = v), onError: (_) {}));
+    _subs.add(c.allReviews().listen((v) {
+      final m = <String, List<Review>>{};
+      for (final r in v) {
+        m.putIfAbsent(r.placeId, () => []).add(r);
+      }
+      setState(() => _reviewsByPlace = m);
+    }, onError: (_) {}));
+    _subs.add(c.reports().listen((v) => setState(() => _sharedReports = v), onError: (_) {}));
+    if (c.nickname.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) askNickname(context);
+      });
+    }
+  }
+
+  Map<String, PlaceSummary> get _summaries => {for (final p in _places) p.id: summarize(_reviewsByPlace[p.id] ?? const [])};
+
+  Future<void> _openPlace(Place p) => Navigator.of(context).push<void>(MaterialPageRoute(
+        builder: (_) => PlaceScreen(
+          place: p,
+          openDetailedEvaluation: (o) => Navigator.of(context).push<CityObject>(MaterialPageRoute(builder: (_) => EvaluationScreen(object: o))),
+        ),
+      ));
+
+  /// Yerel kaydı bulutta paylaşır (yer + kullanıcının değerlendirmesi).
+  Future<void> _share(CityObject o, {String comment = ''}) async {
+    final c = Community.instance;
+    if (!c.ready) return;
+    try {
+      await c.publishPlace(id: o.id, name: o.name, type: o.type, lat: o.latitude, lon: o.longitude, description: o.description);
+      if (o.score != null) {
+        await c.saveReview(placeId: o.id, score: o.score!, mode: 'detailed', comment: comment, answers: o.answers);
+      }
+    } catch (e) {
+      _snack('Telefona kaydedildi ama paylaşılamadı (internet?).');
+    }
   }
 
   void _snack(String text) {
@@ -142,8 +203,17 @@ class _HomePageState extends State<HomePage> {
     final evaluated = await Navigator.of(context).push<CityObject>(
       MaterialPageRoute(builder: (_) => EvaluationScreen(object: object)),
     );
-    await _saveObject(evaluated ?? object);
-    _snack('Nesne cihazınıza kaydedildi.');
+    final saved = evaluated ?? object;
+    await _saveObject(saved);
+    if (Community.instance.ready && mounted) {
+      if (Community.instance.nickname.isEmpty) await askNickname(context);
+      if (!mounted) return;
+      final comment = saved.score == null ? '' : (await askComment(context) ?? '');
+      await _share(saved, comment: comment);
+      _snack('Kaydedildi ve herkesle paylaşıldı.');
+    } else {
+      _snack('Nesne cihazınıza kaydedildi.');
+    }
   }
 
   Future<void> _openDetail(CityObject object) async {
@@ -163,7 +233,21 @@ class _HomePageState extends State<HomePage> {
     await ReportStore.save(updated);
     if (!mounted) return;
     setState(() => _reports = updated);
-    _snack('Bildirimin kaydedildi. Teşekkürler!');
+    var shared = false;
+    if (Community.instance.ready) {
+      try {
+        await Community.instance.addReport(
+          id: report.id,
+          category: report.category,
+          lat: report.lat,
+          lon: report.lon,
+          note: report.note,
+          hasPhoto: report.photoPath != null,
+        );
+        shared = true;
+      } catch (_) {}
+    }
+    _snack(shared ? 'Bildirimin herkesle paylaşıldı. Teşekkürler!' : 'Bildirimin telefona kaydedildi.');
   }
 
   Future<void> _updateReports(List<Report> updated) async {
@@ -172,10 +256,42 @@ class _HomePageState extends State<HomePage> {
     setState(() => _reports = updated);
   }
 
-  void _toggleReport(Report r) =>
-      _updateReports([for (final x in _reports) x.id == r.id ? x.copyWith(resolved: !x.resolved) : x]);
+  void _toggleReport(Report r) {
+    _updateReports([for (final x in _reports) x.id == r.id ? x.copyWith(resolved: !x.resolved) : x]);
+    if (Community.instance.ready && _sharedReports.any((x) => x.id == r.id)) {
+      Community.instance.setReportResolved(r.id, !r.resolved).catchError((_) {});
+    }
+  }
 
-  void _deleteReport(Report r) => _updateReports(_reports.where((x) => x.id != r.id).toList());
+  void _deleteReport(Report r) {
+    _updateReports(_reports.where((x) => x.id != r.id).toList());
+    if (Community.instance.ready && _sharedReports.any((x) => x.id == r.id)) {
+      Community.instance.deleteReport(r.id).catchError((_) {});
+    }
+  }
+
+  /// Başkasının paylaştığı bildirimi gösterir.
+  void _showSharedReport(SharedReport r) {
+    final d = r.createdAt;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(reportCategories[r.category] ?? Icons.report, color: r.resolved ? Colors.grey : Colors.red.shade700),
+            const SizedBox(width: 10),
+            Expanded(child: Text(r.category, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+            if (r.resolved) const Chip(label: Text('Çözüldü')),
+          ]),
+          const SizedBox(height: 8),
+          Text('Bildiren: ${r.authorName}${d == null ? '' : ' · ${d.day}.${d.month}.${d.year}'}', style: const TextStyle(color: Colors.black54)),
+          if (r.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(r.note)),
+        ]),
+      ),
+    );
+  }
 
   void _showReport(Report r) {
     showModalBottomSheet<void>(
@@ -340,7 +456,14 @@ class _HomePageState extends State<HomePage> {
               children: [
                 ExploreMapPage(
                   mapController: _map,
-                  objects: _showObjects ? _objects : const [],
+                  objects: _showObjects ? _objects.where((o) => !_places.any((p) => p.id == o.id)).toList() : const [],
+                  places: _showObjects ? _places : const [],
+                  summaries: _summaries,
+                  onPlaceTap: _openPlace,
+                  sharedReports: _showReports
+                      ? _sharedReports.where((x) => !_reports.any((r) => r.id == x.id)).toList()
+                      : const [],
+                  onSharedReportTap: _showSharedReport,
                   points: _showPoints ? _points : const [],
                   reports: _showReports ? _reports : const [],
                   position: _position,
@@ -361,7 +484,10 @@ class _HomePageState extends State<HomePage> {
                   onDeleteReport: _deleteReport,
                 ),
                 StatisticsPage(objects: _objects, reportCount: _reports.length, pointCount: _points.length),
-                ProfilePage(objects: _objects),
+                ProfilePage(objects: _objects, onEditNickname: () async {
+                  await askNickname(context);
+                  if (mounted) setState(() {});
+                }),
               ],
             ),
       bottomNavigationBar: NavigationBar(
@@ -383,6 +509,11 @@ class ExploreMapPage extends StatelessWidget {
     super.key,
     required this.mapController,
     required this.objects,
+    this.places = const [],
+    this.summaries = const {},
+    this.onPlaceTap,
+    this.sharedReports = const [],
+    this.onSharedReportTap,
     required this.points,
     required this.reports,
     required this.position,
@@ -398,6 +529,11 @@ class ExploreMapPage extends StatelessWidget {
 
   final MapController mapController;
   final List<CityObject> objects;
+  final List<Place> places;
+  final Map<String, PlaceSummary> summaries;
+  final ValueChanged<Place>? onPlaceTap;
+  final List<SharedReport> sharedReports;
+  final ValueChanged<SharedReport>? onSharedReportTap;
   final List<RecyclePoint> points;
   final List<Report> reports;
   final LatLng? position;
@@ -444,6 +580,37 @@ class ExploreMapPage extends StatelessWidget {
           ),
         ),
     ];
+    final sharedReportMarkers = [
+      for (final r in sharedReports)
+        Marker(
+          point: LatLng(r.lat, r.lon),
+          width: 30,
+          height: 30,
+          child: GestureDetector(
+            onTap: () => onSharedReportTap?.call(r),
+            child: _dot(color: r.resolved ? Colors.grey : Colors.deepOrange, icon: r.resolved ? Icons.check : Icons.priority_high, size: 14, pad: 4),
+          ),
+        ),
+    ];
+    final placeMarkers = [
+      for (final p in places)
+        Marker(
+          point: LatLng(p.lat, p.lon),
+          width: 52,
+          height: 56,
+          child: GestureDetector(
+            onTap: () => onPlaceTap?.call(p),
+            child: Stack(clipBehavior: Clip.none, alignment: Alignment.topCenter, children: [
+              Column(mainAxisSize: MainAxisSize.min, children: [
+                _dot(color: scoreTone(summaries[p.id]?.average), icon: typeIcon(p.type), size: 18, pad: 7),
+                const Icon(Icons.arrow_drop_down, color: brandGreen, size: 18),
+              ]),
+              if ((summaries[p.id]?.star ?? false) || p.certified)
+                Positioned(right: 0, top: -4, child: Text(p.certified ? '📜' : '🌟', style: const TextStyle(fontSize: 16))),
+            ]),
+          ),
+        ),
+    ];
     final objectMarkers = [
       for (final object in objects)
         Marker(
@@ -474,8 +641,10 @@ class ExploreMapPage extends StatelessWidget {
             userAgentPackageName: 'org.yesilizankara.app',
           ),
           MarkerLayer(markers: pointMarkers),
+          MarkerLayer(markers: sharedReportMarkers),
           MarkerLayer(markers: reportMarkers),
           MarkerLayer(markers: objectMarkers),
+          MarkerLayer(markers: placeMarkers),
           if (position != null)
             MarkerLayer(markers: [
               Marker(
@@ -501,7 +670,7 @@ class ExploreMapPage extends StatelessWidget {
               const SizedBox(width: 8),
               const Text('Noktalar yükleniyor…', style: TextStyle(fontSize: 12)),
             ] else
-              Text('♻️ ${points.length}   ⚠️ ${reports.length}   🌱 ${objects.length}',
+              Text('♻️ ${points.length}   ⚠️ ${reports.length + sharedReports.length}   🌱 ${objects.length + places.length}',
                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
           ]),
         ),
@@ -654,8 +823,9 @@ class StatisticsPage extends StatelessWidget {
 }
 
 class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key, required this.objects});
+  const ProfilePage({super.key, required this.objects, this.onEditNickname});
   final List<CityObject> objects;
+  final VoidCallback? onEditNickname;
 
   @override
   Widget build(BuildContext context) {
@@ -663,14 +833,22 @@ class ProfilePage extends StatelessWidget {
     return ListView(padding: const EdgeInsets.all(16), children: [
       CircleAvatar(radius: 38, backgroundColor: brandGreen.withValues(alpha: .12), child: const Icon(Icons.eco, size: 42, color: brandGreen)),
       const SizedBox(height: 12),
-      const Center(child: Text('Yeşil İz gönüllüsü', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19))),
-      const Center(child: Text('Yerel prototip profili', style: TextStyle(color: Colors.black54))),
+      Center(
+        child: Text(Community.instance.nickname.isEmpty ? 'Yeşil İz gönüllüsü' : Community.instance.nickname,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19)),
+      ),
+      Center(
+        child: Text(Community.instance.ready ? 'Topluluğa bağlı · yorumların herkese görünür' : 'Çevrimdışı · veriler bu telefonda',
+            style: const TextStyle(color: Colors.black54)),
+      ),
+      if (onEditNickname != null)
+        Center(child: TextButton.icon(onPressed: onEditNickname, icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Takma adı değiştir'))),
       const SizedBox(height: 20),
       StatCard(label: 'Eklediğiniz nesneler', value: '${objects.length}', icon: Icons.add_location_alt_outlined),
       const SizedBox(height: 8),
       StatCard(label: 'Değerlendirmesi tamamlanan', value: '$answered', icon: Icons.verified_outlined),
       const SizedBox(height: 20),
-      const ListTile(leading: Icon(Icons.shield_outlined), title: Text('Gizlilik'), subtitle: Text('Konum yalnızca siz konum istediğinizde alınır. Bu prototipte veriler cihazınızda saklanır.')),
+      const ListTile(leading: Icon(Icons.shield_outlined), title: Text('Gizlilik'), subtitle: Text('Konum yalnızca siz istediğinizde alınır. Paylaştığınız değerlendirme, yorum ve bildirimler takma adınızla herkese görünür; fotoğraflar telefonda kalır, paylaşılmaz.')),
       const ListTile(leading: Icon(Icons.info_outline), title: Text('Prototip hakkında'), subtitle: Text('Puanlar kullanıcı öz değerlendirmesidir; resmî sertifika veya uzman onayı anlamına gelmez.')),
     ]);
   }

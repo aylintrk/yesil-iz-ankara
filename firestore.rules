@@ -1,0 +1,108 @@
+rules_version = '2';
+
+// Yeşil İz Ankara – Firestore güvenlik kuralları
+// Firebase konsolu → Firestore → Rules sekmesine bu dosyanın TAMAMINI yapıştırıp "Publish" deyin.
+//
+// Özet:
+//  - Herkes yerleri, yorumları ve sorun bildirimlerini OKUYABİLİR.
+//  - Yazmak için (takma adla, anonim) giriş gerekir.
+//  - Herkes yalnızca KENDİ yorumunu yazar/siler; kişi başı yer başına tek yorum.
+//  - Kimse başkasının yorumunu veya bildirimini değiştiremez.
+//  - "Sıfır Atık Belgeli" (certified) alanını yalnızca yönetici konsoldan ayarlar.
+//  - Alan adları ve uzunlukları sınırlıdır (spam ve bozuk veriyi önlemek için).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function str(v, maxLen) { return v is string && v.size() <= maxLen; }
+    function filled(v, maxLen) { return v is string && v.size() > 0 && v.size() <= maxLen; }
+    function latOk(v) { return v is number && v >= -90 && v <= 90; }
+    function lonOk(v) { return v is number && v >= -180 && v <= 180; }
+
+    // ---------------------------------------------------------- takma adlar
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && uid == me()
+        && request.resource.data.keys().hasOnly(['name', 'updatedAt'])
+        && filled(request.resource.data.name, 30);
+      allow delete: if signedIn() && uid == me();
+    }
+
+    // ---------------------------------------------------------- yerler
+    match /places/{placeId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'type', 'lat', 'lon', 'description', 'createdBy', 'authorName', 'createdAt'])
+        && request.resource.data.createdBy == me()
+        && filled(request.resource.data.name, 80)
+        && str(request.resource.data.description, 300)
+        && request.resource.data.type in ['building', 'business', 'bus', 'park', 'stop', 'institution', 'infrastructure', 'other']
+        && latOk(request.resource.data.lat)
+        && lonOk(request.resource.data.lon)
+        && str(request.resource.data.authorName, 30)
+        && request.resource.data.createdAt == request.time;
+      // certified gibi alanları yalnızca yönetici konsoldan değiştirir
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.createdBy == me();
+
+      // ------------------------------------------------------ yorumlar (belge kimliği = yazanın uid'i)
+      match /reviews/{reviewerId} {
+        allow read: if true;
+        allow create, update: if signedIn() && reviewerId == me()
+          && exists(/databases/$(database)/documents/places/$(placeId))
+          && request.resource.data.keys().hasOnly(['authorName', 'score', 'mode', 'comment', 'quick', 'answers', 'createdAt'])
+          && str(request.resource.data.authorName, 30)
+          && request.resource.data.score is number
+          && request.resource.data.score >= 0 && request.resource.data.score <= 100
+          && request.resource.data.mode in ['quick', 'detailed']
+          && str(request.resource.data.comment, 500)
+          && request.resource.data.quick is map && request.resource.data.quick.size() <= 20
+          && request.resource.data.answers is map && request.resource.data.answers.size() <= 30
+          && request.resource.data.createdAt == request.time;
+        allow delete: if signedIn() && reviewerId == me();
+      }
+    }
+
+    // Haritadaki ortalama puanlar için tüm yorumları birlikte okumaya izin ver
+    match /{path=**}/reviews/{reviewerId} {
+      allow read: if true;
+    }
+
+    // ---------------------------------------------------------- sorun bildirimleri
+    match /reports/{reportId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['category', 'lat', 'lon', 'note', 'hasPhoto', 'resolved', 'createdBy', 'authorName', 'createdAt'])
+        && request.resource.data.createdBy == me()
+        && filled(request.resource.data.category, 40)
+        && str(request.resource.data.note, 300)
+        && latOk(request.resource.data.lat)
+        && lonOk(request.resource.data.lon)
+        && request.resource.data.hasPhoto is bool
+        && request.resource.data.resolved == false
+        && str(request.resource.data.authorName, 30)
+        && request.resource.data.createdAt == request.time;
+      // sadece bildirimi yapan kişi "çözüldü" işaretleyebilir, başka alan değiştirilemez
+      allow update: if signedIn() && resource.data.createdBy == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolved'])
+        && request.resource.data.resolved is bool;
+      allow delete: if signedIn() && resource.data.createdBy == me();
+    }
+
+    // ---------------------------------------------------------- uygunsuz yorum bildirimleri
+    // Kimlik: <placeId>_<yorum sahibinin uid'i>_<bildirenin uid'i> → kişi başı bir bildirim
+    match /flags/{flagId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['placeId', 'reviewUid', 'by', 'createdAt'])
+        && request.resource.data.by == me()
+        && request.resource.data.reviewUid is string
+        && request.resource.data.reviewUid != me()
+        && flagId == request.resource.data.placeId + '_' + request.resource.data.reviewUid + '_' + me()
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
