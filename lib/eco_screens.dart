@@ -4,12 +4,48 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'device.dart';
 import 'recycling.dart';
 import 'reports.dart';
 
 const Color _green = Color(0xFF21865B);
+
+/// Resmî bir bağlantıyı telefonun tarayıcısında açar.
+Future<void> openOfficialLink(BuildContext context, String url) async {
+  final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  if (!ok && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bağlantı açılamadı: $url')));
+  }
+}
+
+/// Resmî haritalar kartı (DOA, belediye kent rehberi)
+class OfficialLinksCard extends StatelessWidget {
+  const OfficialLinksCard({super.key});
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 2),
+            child: Text('Resmî haritalar', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text('En güncel ve eksiksiz liste kurumların kendi sayfalarındadır.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+          ),
+          for (final l in officialLinks)
+            ListTile(
+              leading: Icon(l.icon, color: _green),
+              title: Text(l.title),
+              subtitle: Text(l.subtitle),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => openOfficialLink(context, l.url),
+            ),
+        ]),
+      );
+}
 
 // ---------------------------------------------------------------- Nereye atarım?
 /// Kullanıcı atık türünü seçer; en yakın uygun noktalar listelenir.
@@ -90,6 +126,8 @@ class _WasteGuideScreenState extends State<WasteGuideScreen> {
           const SizedBox(height: 6),
           ..._nearestList(),
         ],
+        const SizedBox(height: 20),
+        const OfficialLinksCard(),
       ]),
     );
   }

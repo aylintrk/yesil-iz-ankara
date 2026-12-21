@@ -17,3 +17,4 @@ test/widget_test.dart
 .idea/
 *.iml
 .vscode/
+__pycache__/

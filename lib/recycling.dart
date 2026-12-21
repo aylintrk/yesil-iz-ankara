@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +20,8 @@ class WasteType {
 }
 
 const List<WasteType> wasteTypes = [
+  WasteType('doa', 'DOA logolu şişe/kutu', Icons.qr_code_2, [],
+      'Üzerinde DOA logosu olan pet şişe, cam şişe ve alüminyum kutular depozito iade makinesine (DİM) veya DOA iade merkezine verilir; ambalaj başına depozito bedeli DOA uygulamasındaki cüzdana yatar. Ambalajı ezme ve logoya zarar verme. Makinelerin güncel listesi için DOA\'nın "Nereye İade Ederim?" sayfasına bak.'),
   WasteType('plastic', 'Plastik', Icons.local_drink_outlined, ['plastic', 'plastic_bottles', 'plastic_packaging', 'packaging'],
       'Pet şişe, plastik ambalaj ve kapaklar. İçini boşaltıp sıkıştırarak ambalaj atığı kumbarasına at. İçecek şişeleri için depozito iade (DOA) makineleri para iadesi de verir.'),
   WasteType('glass', 'Cam', Icons.wine_bar_outlined, ['glass', 'glass_bottles'],
@@ -74,6 +77,7 @@ class RecyclePoint {
   /// Bu nokta verilen atık türünü kabul ediyor mu?
   /// null => bilinmiyor (OSM'de malzeme bilgisi girilmemiş)
   bool? accepts(WasteType type) {
+    if (type.id == 'doa') return kind == 'bottle_return';
     if (kind == 'centre') return true;
     if (kind == 'bottle_return') return type.id == 'plastic' || type.id == 'glass' || type.id == 'metal';
     if (kind == 'disposal') return false;
@@ -156,11 +160,10 @@ class RecycleStore {
 out center tags;
 ''';
 
-  static Future<({List<RecyclePoint> points, DateTime? fetchedAt})> loadCached() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key);
-    if (raw == null) return (points: <RecyclePoint>[], fetchedAt: null);
+  /// Uygulamanın içine gömülü nokta listesi (internet yokken / ilk açılışta).
+  static Future<({List<RecyclePoint> points, DateTime? fetchedAt})> loadBundled() async {
     try {
+      final raw = await rootBundle.loadString('assets/recycling_points.json');
       final j = jsonDecode(raw) as Map<String, dynamic>;
       final pts = (j['points'] as List).map((e) => RecyclePoint.fromJson(Map<String, dynamic>.from(e as Map))).toList();
       return (points: pts, fetchedAt: DateTime.tryParse('${j['fetchedAt']}'));
@@ -169,19 +172,40 @@ out center tags;
     }
   }
 
+  static Future<({List<RecyclePoint> points, DateTime? fetchedAt})> loadCached() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_key);
+    if (raw == null) return loadBundled();
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final pts = (j['points'] as List).map((e) => RecyclePoint.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      return (points: pts, fetchedAt: DateTime.tryParse('${j['fetchedAt']}'));
+    } catch (_) {
+      return loadBundled();
+    }
+  }
+
   /// İnternetten günceller; başarısız olursa Exception fırlatır.
   static Future<List<RecyclePoint>> refresh() async {
     Object? lastError;
     for (final url in _servers) {
       try {
+        // Sorgu GET parametresi olarak gönderilir (POST gövdesini bazı sunucular okuyamıyor).
+        final uri = Uri.parse(url).replace(queryParameters: {'data': _query});
         final res = await http
-            .post(Uri.parse(url), body: {'data': _query}, headers: {'User-Agent': 'YesilIzAnkara/0.2 (egitim projesi)'})
+            .get(uri, headers: {'User-Agent': 'YesilIzAnkara/0.2 (egitim projesi)'})
             .timeout(const Duration(seconds: 100));
-        if (res.statusCode != 200) {
+        final body = utf8.decode(res.bodyBytes).trimLeft();
+        if (res.statusCode != 200 || !body.startsWith('{')) {
+          // Sunucu meşgul/hatalı: XML/HTML hata sayfası döndü → sıradaki sunucu
           lastError = 'HTTP ${res.statusCode}';
           continue;
         }
-        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        if (data['remark'] != null && (data['elements'] as List? ?? []).isEmpty) {
+          lastError = 'sunucu: ${data['remark']}';
+          continue;
+        }
         final points = <RecyclePoint>[];
         for (final e in (data['elements'] as List? ?? [])) {
           final p = RecyclePoint.fromOsm(Map<String, dynamic>.from(e as Map));
@@ -202,3 +226,19 @@ out center tags;
 double metersBetween(LatLng a, LatLng b) => const Distance().as(LengthUnit.Meter, a, b);
 
 String formatDistance(double m) => m < 1000 ? '${m.round()} m' : '${(m / 1000).toStringAsFixed(1)} km';
+
+/// Resmî kaynaklar (uygulama dışı, tarayıcıda açılır)
+class OfficialLink {
+  const OfficialLink(this.title, this.subtitle, this.url, this.icon);
+  final String title;
+  final String subtitle;
+  final String url;
+  final IconData icon;
+}
+
+const List<OfficialLink> officialLinks = [
+  OfficialLink('DOA – Nereye İade Ederim?', 'Depozito iade makineleri ve iade noktaları (resmî)',
+      'https://doa.gov.tr/ambalaj-iadesi-nereye-yapilir', Icons.local_drink),
+  OfficialLink('Çankaya Belediyesi Kent Rehberi', 'Belediyenin geri dönüşüm ve tekstil kumbaraları haritası',
+      'https://cbs.cankaya.bel.tr/arcgis/home/index.html', Icons.map_outlined),
+];

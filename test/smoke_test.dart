@@ -52,4 +52,18 @@ void main() {
     expect(p.materialLabels, containsAll(['Cam', 'Pil']));
     expect(p.accepts(wasteTypes.firstWhere((w) => w.id == 'paper')), isFalse);
   });
+
+  test('DOA türü sadece depozito makinelerini kabul eder', () {
+    final doa = wasteTypes.firstWhere((w) => w.id == 'doa');
+    final dim = RecyclePoint(id: 'x', name: 'DİM', kind: 'bottle_return', lat: 39.9, lon: 32.8);
+    final kumbara = RecyclePoint(id: 'y', name: 'Kumbara', kind: 'recycling', lat: 39.9, lon: 32.8, materials: ['plastic']);
+    expect(dim.accepts(doa), isTrue);
+    expect(kumbara.accepts(doa), isFalse);
+  });
+
+  testWidgets('Nereye atarım ekranında resmî haritalar kartı var', (t) async {
+    await t.pumpWidget(const MaterialApp(home: WasteGuideScreen(points: [], position: LatLng(39.92, 32.86))));
+    await t.scrollUntilVisible(find.text('Resmî haritalar'), 200);
+    expect(find.text('DOA – Nereye İade Ederim?'), findsOneWidget);
+  });
 }
