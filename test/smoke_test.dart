@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yesil_iz_ankara/bin_screen.dart';
 import 'package:yesil_iz_ankara/community.dart';
 import 'package:yesil_iz_ankara/eco_screens.dart';
 import 'package:yesil_iz_ankara/place_screen.dart';
+import 'package:yesil_iz_ankara/qr.dart';
 import 'package:yesil_iz_ankara/location_picker.dart';
 import 'package:yesil_iz_ankara/main.dart';
 import 'package:yesil_iz_ankara/recycling.dart';
@@ -146,5 +148,59 @@ void main() {
     await t.tap(find.text('Devam'));
     await t.pumpAndSettle();
     expect(out?['own_cup'], isTrue);
+  });
+
+  group('QR', () {
+    test('kutu QR icerigi okunur ve geri yazilir', () {
+      const t = QrTarget(type: 'kutu', id: 'demo-cam-1', name: 'Okul cam kumbarası', kind: 'cam');
+      final back = QrTarget.parse(t.encode())!;
+      expect(back.isBin, isTrue);
+      expect(back.id, 'demo-cam-1');
+      expect(back.name, 'Okul cam kumbarası');
+      expect(back.kind, 'cam');
+    });
+
+    test('mekan QR icerigi okunur', () {
+      final t = QrTarget.parse('yesiliz://mekan/demo-kafe-1?ad=Ye%C5%9Fil%20Kafe')!;
+      expect(t.isPlace, isTrue);
+      expect(t.name, 'Yeşil Kafe');
+    });
+
+    test('yabanci veya bozuk QR reddedilir', () {
+      expect(QrTarget.parse('https://ornek.com'), isNull);
+      expect(QrTarget.parse('yesiliz://baska/x'), isNull);
+      expect(QrTarget.parse('yesiliz://kutu/'), isNull);
+      expect(QrTarget.parse('yesiliz://kutu/a b'), isNull);
+      expect(QrTarget.parse('yesiliz://kutu/x?tur=nukleer')!.kind, ''); // bilinmeyen tur yok sayilir
+    });
+
+    test('gun anahtari ve puan kimligi kurallarla ayni', () {
+      expect(dayKey(DateTime.utc(2026, 12, 25, 23)), 20261225);
+      expect(greenActionId('demo-cam-1', 'bob', 'drop', 20261225), 'demo-cam-1_bob_drop_20261225');
+    });
+
+    test('kutu durumu: bosaltildi bildirimi oncekileri sifirlar', () {
+      final now = DateTime(2026, 12, 25, 12);
+      BinReport r(String s, int hAgo) => BinReport(binId: 'k', status: s, createdAt: now.subtract(Duration(hours: hAgo)));
+      expect(binStatus([r('full', 3), r('full', 2)], now: now).level, 2);
+      expect(binStatus([r('full', 3), r('full', 2), r('ok', 1)], now: now).isEmpty, isTrue);
+      expect(binStatus([r('full', 30)], now: now).isEmpty, isTrue); // 24 saatten eski
+      expect(binStatus([r('wrong', 1)], now: now).level, 1);
+    });
+
+    testWidgets('kutu sayfasi internetsiz de acilir', (t) async {
+      await t.pumpWidget(MaterialApp(home: BinScreen(bin: BinInfo(id: 'demo-cam-1', name: 'Okul cam kumbarası', kind: 'cam'))));
+      expect(find.text('Bu kutuya atılır'), findsOneWidget);
+      expect(find.textContaining('Ampul'), findsOneWidget);
+      expect(find.text('Durumu görmek için internet gerekli.'), findsOneWidget);
+    });
+
+    testWidgets('QR etiketi ciziliyor', (t) async {
+      await t.pumpWidget(const MaterialApp(
+        home: QrLabelScreen(target: QrTarget(type: 'kutu', id: 'demo-cam-1', name: 'Cam', kind: 'cam'), title: 'Cam', subtitle: 'Cam kumbarası'),
+      ));
+      expect(find.text('♻️ Yeşil İz Ankara ile okut'), findsOneWidget);
+      expect(find.textContaining('yesiliz://kutu/demo-cam-1'), findsOneWidget);
+    });
   });
 }

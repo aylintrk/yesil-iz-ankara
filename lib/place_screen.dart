@@ -1,9 +1,12 @@
 // Yer sayfası ve yorumlar
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import 'community.dart';
 import 'criteria.dart';
+import 'device.dart';
 import 'models.dart';
+import 'recycling.dart';
 
 const Color _green = Color(0xFF21865B);
 
@@ -123,8 +126,46 @@ class _QuickCheckScreenState extends State<QuickCheckScreen> {
 }
 
 class PlaceScreen extends StatelessWidget {
-  const PlaceScreen({super.key, required this.place, required this.openDetailedEvaluation});
+  const PlaceScreen({super.key, required this.place, required this.openDetailedEvaluation, this.viaQr = false});
   final Place place;
+
+  /// mekandaki qr okutularak acildiysa
+  final bool viaQr;
+
+  static const double nearMeters = 100;
+
+  Future<double?> _distance() async {
+    try {
+      final p = await getCurrentPosition();
+      return metersBetween(LatLng(p.latitude, p.longitude), LatLng(place.lat, place.lon));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // qr ile acildiysa ve gercekten yakindaysa yorum "yerinde" sayilir
+  Future<bool> _verifiedNow() async {
+    if (!viaQr) return false;
+    final d = await _distance();
+    return d != null && d <= nearMeters;
+  }
+
+  Future<void> _ownCup(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final d = await _distance();
+      if (d == null || d > nearMeters) {
+        messenger.showSnackBar(SnackBar(
+            content: Text(d == null ? 'Konum alınamadı.' : 'Mekâna ${formatDistance(d)} uzaktasın, puan için mekânda olmalısın.')));
+        return;
+      }
+      final ok = await Community.instance.addGreenAction(target: place.id, kind: 'own_cup');
+      messenger.showSnackBar(SnackBar(
+          content: Text(ok ? 'Harika! +$greenPointsPerAction yeşil puan ☕🌱' : 'Bu mekân için bugünkü bardak puanını zaten aldın.')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('İşlem yapılamadı: ${e.toString().replaceFirst('Exception: ', '')}')));
+    }
+  }
 
   final Future<CityObject?> Function(CityObject object) openDetailedEvaluation;
 
@@ -144,12 +185,13 @@ class PlaceScreen extends StatelessWidget {
     if (answers == null || !context.mounted) return;
     final comment = await askComment(context, initial: mine?.comment ?? '');
     if (comment == null || !context.mounted) return;
-    await _save(context, () => Community.instance.saveReview(
+    await _save(context, () async => Community.instance.saveReview(
           placeId: place.id,
           score: quickScore(answers) ?? 0,
           mode: 'quick',
           comment: comment,
           quick: answers,
+          verified: await _verifiedNow(),
         ));
   }
 
@@ -158,12 +200,13 @@ class PlaceScreen extends StatelessWidget {
     if (result?.score == null || !context.mounted) return;
     final comment = await askComment(context, initial: mine?.comment ?? '');
     if (comment == null || !context.mounted) return;
-    await _save(context, () => Community.instance.saveReview(
+    await _save(context, () async => Community.instance.saveReview(
           placeId: place.id,
           score: result!.score!,
           mode: 'detailed',
           comment: comment,
           answers: result.answers,
+          verified: await _verifiedNow(),
         ));
   }
 
@@ -210,6 +253,23 @@ class PlaceScreen extends StatelessWidget {
               const SizedBox(height: 12),
               _SummaryCard(summary: summary, certified: place.certified),
               const SizedBox(height: 12),
+              if (viaQr)
+                Card(
+                  color: _green.withValues(alpha: .08),
+                  child: const ListTile(
+                    leading: Icon(Icons.qr_code_2, color: _green),
+                    title: Text('QR ile açtın'),
+                    subtitle: Text('Mekândaysan değerlendirmen "✓ Yerinde" olarak işaretlenir.'),
+                  ),
+                ),
+              if (viaQr && place.type == 'business') ...[
+                OutlinedButton.icon(
+                  onPressed: () => _ownCup(context),
+                  icon: const Text('☕'),
+                  label: const Padding(padding: EdgeInsets.all(10), child: Text('Kendi bardağımı getirdim (+$greenPointsPerAction puan)')),
+                ),
+                const SizedBox(height: 8),
+              ],
               if (place.type == 'business')
                 FilledButton.icon(
                   onPressed: () => _quick(context, mine),
@@ -331,7 +391,7 @@ class _ReviewCard extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(isMine ? '${review.authorName} (sen)' : review.authorName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                Text('${_date(review.createdAt)} · ${review.mode == 'quick' ? 'hızlı kontrol' : 'detaylı değerlendirme'}',
+                Text('${_date(review.createdAt)} · ${review.mode == 'quick' ? 'hızlı kontrol' : 'detaylı değerlendirme'}${review.verified ? ' · ✓ Yerinde' : ''}',
                     style: const TextStyle(fontSize: 12, color: Colors.black54)),
               ]),
             ),

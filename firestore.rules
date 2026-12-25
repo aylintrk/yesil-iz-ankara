@@ -43,7 +43,8 @@ service cloud.firestore {
         allow read: if true;
         allow create, update: if signedIn() && reviewerId == me()
           && exists(/databases/$(database)/documents/places/$(placeId))
-          && request.resource.data.keys().hasOnly(['authorName', 'score', 'mode', 'comment', 'quick', 'answers', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['authorName', 'score', 'mode', 'comment', 'quick', 'answers', 'verified', 'createdAt'])
+          && (!('verified' in request.resource.data) || request.resource.data.verified is bool)
           && str(request.resource.data.authorName, 30)
           && request.resource.data.score is number
           && request.resource.data.score >= 0 && request.resource.data.score <= 100
@@ -92,6 +93,49 @@ service cloud.firestore {
         && request.resource.data.reviewUid is string
         && request.resource.data.reviewUid != me()
         && flagId == request.resource.data.placeId + '_' + request.resource.data.reviewUid + '_' + me()
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+  
+    // qr kutulari
+    match /bins/{binId} {
+      allow read: if true;
+      allow create: if signedIn() && binId.size() <= 120
+        && request.resource.data.keys().hasOnly(['name', 'kind', 'lat', 'lon', 'createdBy', 'createdAt'])
+        && request.resource.data.createdBy == me()
+        && filled(request.resource.data.name, 80)
+        && request.resource.data.kind in ['cam', 'ambalaj', 'kagit', 'pil', 'tekstil', 'yag', 'karma']
+        && latOk(request.resource.data.lat)
+        && lonOk(request.resource.data.lon)
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.createdBy == me();
+    }
+
+    // kutu durum bildirimleri
+    match /binReports/{reportId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['binId', 'status', 'createdBy', 'authorName', 'createdAt'])
+        && request.resource.data.createdBy == me()
+        && filled(request.resource.data.binId, 120)
+        && request.resource.data.status in ['full', 'broken', 'wrong', 'ok']
+        && str(request.resource.data.authorName, 30)
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // yesil puan: hedef + kisi + tur icin gunde bir kayit (id tekrar edemez)
+    match /greenActions/{actionId} {
+      allow read: if signedIn() && resource.data.uid == me();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'target', 'kind', 'points', 'day', 'createdAt'])
+        && request.resource.data.uid == me()
+        && filled(request.resource.data.target, 120)
+        && request.resource.data.kind in ['drop', 'own_cup']
+        && request.resource.data.points == 10
+        && request.resource.data.day == request.time.year() * 10000 + request.time.month() * 100 + request.time.day()
+        && actionId == request.resource.data.target + '_' + me() + '_' + request.resource.data.kind + '_' + string(request.resource.data.day)
         && request.resource.data.createdAt == request.time;
       allow update, delete: if false;
     }
