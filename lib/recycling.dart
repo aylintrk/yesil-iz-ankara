@@ -1,6 +1,4 @@
-// Geri dönüşüm / atık noktaları: OpenStreetMap (Overpass) üzerinden çekilir,
-// telefonda önbelleğe alınır. Veri © OpenStreetMap katkıcıları (ODbL).
-// Gönüllü verisidir; resmî/eksiksiz değildir.
+// Geri dönüşüm noktaları. Veri: © OpenStreetMap katkıcıları (ODbL)
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -9,13 +7,12 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Atık türleri: id -> (görünen ad, ikon, OSM etiketi, nereye atılır açıklaması)
 class WasteType {
   const WasteType(this.id, this.label, this.icon, this.osmKeys, this.advice);
   final String id;
   final String label;
   final IconData icon;
-  final List<String> osmKeys; // recycling:<key>=yes
+  final List<String> osmKeys;
   final String advice;
 }
 
@@ -45,10 +42,10 @@ class RecyclePoint {
 
   final String id;
   final String name;
-  final String kind; // 'recycling' | 'centre' | 'bottle_return' | 'disposal'
+  final String kind; // recycling, centre, bottle_return, disposal
   final double lat;
   final double lon;
-  final List<String> materials; // OSM recycling:* anahtarları
+  final List<String> materials;
   final String note;
 
   LatLng get point => LatLng(lat, lon);
@@ -74,8 +71,7 @@ class RecyclePoint {
         _ => Icons.recycling,
       };
 
-  /// Bu nokta verilen atık türünü kabul ediyor mu?
-  /// null => bilinmiyor (OSM'de malzeme bilgisi girilmemiş)
+  // null: OSM'de malzeme bilgisi yok
   bool? accepts(WasteType type) {
     if (type.id == 'doa') return kind == 'bottle_return';
     if (kind == 'centre') return true;
@@ -142,7 +138,7 @@ class RecyclePoint {
 
 class RecycleStore {
   static const _key = 'yesil_iz_recycle_v1';
-  // Ankara merkez ilçeleri (yaklaşık kutu: güney, batı, kuzey, doğu)
+  // Ankara merkez (güney, batı, kuzey, doğu)
   static const _bbox = '39.80,32.60,40.05,33.05';
   static const _servers = [
     'https://overpass-api.de/api/interpreter',
@@ -160,7 +156,6 @@ class RecycleStore {
 out center tags;
 ''';
 
-  /// Uygulamanın içine gömülü nokta listesi (internet yokken / ilk açılışta).
   static Future<({List<RecyclePoint> points, DateTime? fetchedAt})> loadBundled() async {
     try {
       final raw = await rootBundle.loadString('assets/recycling_points.json');
@@ -185,19 +180,18 @@ out center tags;
     }
   }
 
-  /// İnternetten günceller; başarısız olursa Exception fırlatır.
   static Future<List<RecyclePoint>> refresh() async {
     Object? lastError;
     for (final url in _servers) {
       try {
-        // Sorgu GET parametresi olarak gönderilir (POST gövdesini bazı sunucular okuyamıyor).
+        // POST ile gönderince bazı sunucular boş dönüyor, GET kullanıyoruz
         final uri = Uri.parse(url).replace(queryParameters: {'data': _query});
         final res = await http
             .get(uri, headers: {'User-Agent': 'YesilIzAnkara/0.2 (egitim projesi)'})
             .timeout(const Duration(seconds: 100));
         final body = utf8.decode(res.bodyBytes).trimLeft();
         if (res.statusCode != 200 || !body.startsWith('{')) {
-          // Sunucu meşgul/hatalı: XML/HTML hata sayfası döndü → sıradaki sunucu
+          // sunucu meşgulse JSON yerine hata sayfası geliyor
           lastError = 'HTTP ${res.statusCode}';
           continue;
         }
@@ -222,12 +216,10 @@ out center tags;
   }
 }
 
-/// İki nokta arası mesafe (metre)
 double metersBetween(LatLng a, LatLng b) => const Distance().as(LengthUnit.Meter, a, b);
 
 String formatDistance(double m) => m < 1000 ? '${m.round()} m' : '${(m / 1000).toStringAsFixed(1)} km';
 
-/// Resmî kaynaklar (uygulama dışı, tarayıcıda açılır)
 class OfficialLink {
   const OfficialLink(this.title, this.subtitle, this.url, this.icon);
   final String title;

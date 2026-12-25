@@ -1,4 +1,3 @@
-// Vatandaş sorun bildirimleri (taşmış kutu, kirlilik vb.). Şimdilik telefonda saklanır.
 import 'dart:convert';
 
 import 'package:flutter/material.dart';

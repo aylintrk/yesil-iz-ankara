@@ -1,7 +1,4 @@
-// Firebase bağlantı ayarları (google-services.json'dan alındı).
-// Bu değerler gizli şifre değildir; uygulamanın hangi Firebase projesine
-// bağlanacağını söyler. Veri güvenliğini Firestore güvenlik kuralları sağlar
-// (bkz. firestore.rules).
+// google-services.json'dan
 import 'package:firebase_core/firebase_core.dart';
 
 class DefaultFirebaseOptions {

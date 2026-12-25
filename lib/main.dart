@@ -22,7 +22,7 @@ const LatLng ankaraCenter = LatLng(39.9255, 32.8663);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Community.instance.init(); // bulut bağlantısı yoksa yerel modda devam eder
+  await Community.instance.init();
   runApp(const YesilIzApp());
 }
 
@@ -70,7 +70,7 @@ class _HomePageState extends State<HomePage> {
   bool _showPoints = true;
   bool _showReports = true;
 
-  // Ortak (bulut) veriler
+  // firebase
   List<Place> _places = [];
   Map<String, List<Review>> _reviewsByPlace = {};
   List<SharedReport> _sharedReports = [];
@@ -119,7 +119,6 @@ class _HomePageState extends State<HomePage> {
         ),
       ));
 
-  /// Yerel kaydı bulutta paylaşır (yer + kullanıcının değerlendirmesi).
   Future<void> _share(CityObject o, {String comment = ''}) async {
     final c = Community.instance;
     if (!c.ready) return;
@@ -150,7 +149,7 @@ class _HomePageState extends State<HomePage> {
       _pointsFetchedAt = cached.fetchedAt;
       _loading = false;
     });
-    // İlk açılışta veya 7 günden eski ise noktaları arka planda güncelle.
+    // 7 günden eskiyse güncelle
     final old = cached.fetchedAt == null || DateTime.now().difference(cached.fetchedAt!).inDays >= 7;
     if (old) _refreshPoints(silent: cached.points.isNotEmpty);
   }
@@ -173,7 +172,6 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  // ------------------------------------------------ değerlendirme nesneleri
   Future<void> _saveObject(CityObject object) async {
     final index = _objects.indexWhere((item) => item.id == object.id);
     final updated = [..._objects];
@@ -223,7 +221,6 @@ class _HomePageState extends State<HomePage> {
     if (updated != null) await _saveObject(updated);
   }
 
-  // ------------------------------------------------ sorun bildirimleri
   Future<void> _reportFlow({LatLng? at, String note = ''}) async {
     final report = await Navigator.of(context).push<Report>(
       MaterialPageRoute(builder: (_) => ReportScreen(initialLocation: at, initialNote: note)),
@@ -270,7 +267,6 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Başkasının paylaştığı bildirimi gösterir.
   void _showSharedReport(SharedReport r) {
     final d = r.createdAt;
     showModalBottomSheet<void>(
@@ -314,7 +310,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ------------------------------------------------ harita etkileşimleri
   void _goTo(LatLng p, {double zoom = 17}) {
     setState(() => _tab = 0);
     _map.move(p, zoom);

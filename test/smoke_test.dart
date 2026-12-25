@@ -14,7 +14,7 @@ void main() {
 
   testWidgets('Ana ekran açılıyor, 3 buton ve sekmeler var', (t) async {
     await t.pumpWidget(const YesilIzApp());
-    // Gömülü nokta dosyası gerçek I/O ile okunur; yükleme bitene kadar bekle.
+    // asset yüklenene kadar bekle
     for (var i = 0; i < 50 && find.text('Nereye\natarım?').evaluate().isEmpty; i++) {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await t.pump(const Duration(milliseconds: 100));
@@ -140,7 +140,6 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Evet').first);
     await t.pump();
-    // liste uzun: puan satırı ekranın altında, görünür olana kadar kaydır
     await t.scrollUntilVisible(find.text('Hızlı puan: 100/100'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('Hızlı puan: 100/100'), findsOneWidget);
     await t.scrollUntilVisible(find.text('Devam'), 300, scrollable: find.byType(Scrollable).first);

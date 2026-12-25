@@ -1,4 +1,3 @@
-// Haritadan konum seçme ekranı: harita kaydırılır, ortadaki iğnenin altındaki nokta seçilir.
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -7,7 +6,6 @@ import 'device.dart';
 
 const LatLng _ankara = LatLng(39.9208, 32.8541);
 
-/// Kullanım: final p = await pickLocationOnMap(context, initial: mevcutKonum);
 Future<LatLng?> pickLocationOnMap(BuildContext context, {LatLng? initial}) =>
     Navigator.of(context).push<LatLng>(MaterialPageRoute(builder: (_) => LocationPickerScreen(initial: initial)));
 
@@ -60,7 +58,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             ),
           ],
         ),
-        // Ortadaki iğne: ucu tam merkezde dursun diye yukarı kaydırılır.
+        // iğnenin ucu merkeze gelsin diye
         const IgnorePointer(
           child: Center(
             child: Padding(

@@ -1,5 +1,4 @@
-// Yer sayfası (Google Haritalar'daki gibi): ortalama puan, rozetler, herkesin yorumları,
-// kafe hızlı kontrolü, detaylı değerlendirme ve uygunsuz yorum bildirimi.
+// Yer sayfası ve yorumlar
 import 'package:flutter/material.dart';
 
 import 'community.dart';
@@ -19,7 +18,6 @@ Color scoreTone(double? s) {
   return const Color(0xFFC62828);
 }
 
-/// İlk açılışta veya Profil'den takma ad sorar. Kaydedilirse true döner.
 Future<bool> askNickname(BuildContext context, {bool force = false}) async {
   final c = TextEditingController(text: Community.instance.nickname);
   final ok = await showDialog<bool>(
@@ -50,7 +48,6 @@ Future<bool> askNickname(BuildContext context, {bool force = false}) async {
   }
 }
 
-/// Yorum metni ister (boş bırakılabilir). Vazgeçilirse null.
 Future<String?> askComment(BuildContext context, {String initial = ''}) {
   final c = TextEditingController(text: initial);
   return showModalBottomSheet<String>(
@@ -72,7 +69,6 @@ Future<String?> askComment(BuildContext context, {String initial = ''}) {
   );
 }
 
-// ------------------------------------------------------------------ Hızlı kontrol ekranı
 class QuickCheckScreen extends StatefulWidget {
   const QuickCheckScreen({super.key, required this.placeName, this.initial = const {}});
   final String placeName;
@@ -126,12 +122,10 @@ class _QuickCheckScreenState extends State<QuickCheckScreen> {
   }
 }
 
-// ------------------------------------------------------------------ Yer sayfası
 class PlaceScreen extends StatelessWidget {
   const PlaceScreen({super.key, required this.place, required this.openDetailedEvaluation});
   final Place place;
 
-  /// main.dart'taki detaylı değerlendirme ekranını açar; sonuç (cevaplar+puan) döner.
   final Future<CityObject?> Function(CityObject object) openDetailedEvaluation;
 
   CityObject get _asObject => CityObject(

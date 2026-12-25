@@ -1,6 +1,4 @@
-// Ortak (bulut) veri: takma adla giriş, herkesin görebildiği yerler, yorumlar,
-// sorun bildirimleri ve uygunsuz yorum bildirimleri. Firebase Firestore kullanır.
-// Firebase'e ulaşılamazsa uygulama yerel modda çalışmaya devam eder.
+// Firebase: giriş, yerler, yorumlar, bildirimler
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -10,16 +8,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'firebase_options.dart';
 
-// ------------------------------------------------------------------ Kafe hızlı kontrolü
 class QuickQuestion {
   const QuickQuestion(this.id, this.emoji, this.question, this.badge);
   final String id;
   final String emoji;
   final String question;
-  final String badge; // çoğunluk "evet" derse mekâna verilecek rozet
+  final String badge;
 }
 
-/// Müşterinin gözüyle görebileceği, 30 saniyelik evet/hayır soruları.
+// Kafe hızlı kontrol soruları
 const List<QuickQuestion> quickQuestions = [
   QuickQuestion('own_cup', '☕', 'Kendi bardağını/kabını getirene indirim veya kabul var mı?', 'Kendi bardağın'),
   QuickQuestion('no_plastic', '🥤', 'Pipet ve plastik çatal-bıçak istenmeden verilmiyor mu?', 'Plastiksiz servis'),
@@ -29,14 +26,13 @@ const List<QuickQuestion> quickQuestions = [
   QuickQuestion('low_packaging', '🛍️', 'Paket servis az ambalajlı veya geri dönüştürülebilir mi?', 'Az ambalaj'),
 ];
 
-/// Hızlı kontrol puanı: "evet" oranı × 100. "Bilmiyorum" (null) hesaba katılmaz.
+// evet oranı * 100, bilmiyorum (null) sayılmaz
 double? quickScore(Map<String, bool?> answers) {
   final known = answers.values.whereType<bool>().toList();
   if (known.isEmpty) return null;
   return known.where((v) => v).length / known.length * 100;
 }
 
-// ------------------------------------------------------------------ Modeller
 class Place {
   Place({
     required this.id,
@@ -57,7 +53,7 @@ class Place {
   final String createdBy;
   final String description;
 
-  /// "Sıfır Atık Belgeli": yalnızca yönetici Firebase panelinden işaretler.
+  // sadece konsoldan işaretleniyor
   final bool certified;
 
   factory Place.fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
@@ -91,14 +87,13 @@ class Review {
   final String placeId;
   final String uid;
   final String authorName;
-  final double score; // 0–100
-  final String mode; // 'quick' | 'detailed'
+  final double score; // 0-100
+  final String mode; // quick / detailed
   final String comment;
   final Map<String, bool?> quick;
   final Map<String, int?> answers;
   final DateTime? createdAt;
 
-  /// Yorumun benzersiz anahtarı (uygunsuz bildirimi için)
   String get key => '${placeId}_$uid';
 
   factory Review.fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
@@ -158,11 +153,9 @@ class SharedReport {
   }
 }
 
-// ------------------------------------------------------------------ Özet ve rozetler
-/// Bir yorumu kaç farklı kişi "uygunsuz" bildirirse gizlenir.
 const int hideAfterFlags = 3;
 
-/// "Yeşil Yıldız" için gereken en düşük ortalama ve değerlendirme sayısı.
+// Yeşil Yıldız şartları
 const double starMinScore = 90;
 const int starMinReviews = 3;
 
@@ -170,11 +163,10 @@ class PlaceSummary {
   PlaceSummary({required this.average, required this.count, required this.badges, required this.star});
   final double? average;
   final int count;
-  final List<String> badges; // hızlı kontrol rozetleri
-  final bool star; // Yeşil Yıldız
+  final List<String> badges;
+  final bool star;
 }
 
-/// Görünen (gizlenmemiş) yorumlardan ortalama puan ve rozetleri hesaplar.
 PlaceSummary summarize(List<Review> reviews) {
   if (reviews.isEmpty) return PlaceSummary(average: null, count: 0, badges: const [], star: false);
   final avg = reviews.map((r) => r.score).reduce((a, b) => a + b) / reviews.length;
@@ -197,20 +189,19 @@ PlaceSummary summarize(List<Review> reviews) {
   );
 }
 
-// ------------------------------------------------------------------ Servis
 class Community {
   Community._();
   static final Community instance = Community._();
 
   static const _nickKey = 'yesil_iz_nickname';
 
-  bool ready = false; // Firebase başlatıldı mı?
+  bool ready = false;
   String nickname = '';
 
   FirebaseFirestore get _db => FirebaseFirestore.instance;
   String? get uid => ready ? FirebaseAuth.instance.currentUser?.uid : null;
 
-  /// Uygulama açılırken bir kez çağrılır. Hata olursa yerel modda kalınır.
+  // bağlanamazsa uygulama yerel modda devam ediyor
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     nickname = prefs.getString(_nickKey) ?? '';
@@ -223,7 +214,7 @@ class Community {
     }
   }
 
-  /// Takma adla (anonim) giriş. Kimlik telefonda saklanır; uygulama silinene kadar aynı kalır.
+  // anonim giriş
   Future<String> ensureSignedIn() async {
     if (!ready) throw Exception('Bulut bağlantısı yok.');
     final auth = FirebaseAuth.instance;
@@ -246,7 +237,6 @@ class Community {
 
   String get _author => nickname.isEmpty ? 'Gönüllü' : nickname;
 
-  // ---------------- akışlar (canlı güncellenir)
   Stream<List<Place>> places() =>
       _db.collection('places').snapshots().map((s) => s.docs.map(Place.fromDoc).toList());
 
@@ -263,7 +253,7 @@ class Community {
   Stream<List<SharedReport>> reports() =>
       _db.collection('reports').snapshots().map((s) => s.docs.map(SharedReport.fromDoc).toList());
 
-  /// placeId için uygunsuz bildirim sayıları: yorum sahibi uid -> kaç kişi bildirdi
+  // yorum sahibi uid -> bildirim sayısı
   Stream<Map<String, int>> flagCounts(String placeId) =>
       _db.collection('flags').where('placeId', isEqualTo: placeId).snapshots().map((s) {
         final m = <String, int>{};
@@ -274,8 +264,6 @@ class Community {
         return m;
       });
 
-  // ---------------- yazma işlemleri
-  /// Yeri paylaşır (zaten varsa dokunmaz).
   Future<void> publishPlace({
     required String id,
     required String name,
@@ -300,7 +288,7 @@ class Community {
     });
   }
 
-  /// Kullanıcının bu yerdeki yorumunu yazar (kişi başı bir yorum; yenisi eskisinin yerine geçer).
+  // her kullanıcının bir yerde tek yorumu var (doc id = uid)
   Future<void> saveReview({
     required String placeId,
     required double score,

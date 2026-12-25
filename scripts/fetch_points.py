@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
-"""Ankara geri dönüşüm / atık noktalarını OpenStreetMap'ten indirip
-assets/recycling_points.json dosyasına yazar. Uygulama bu dosyayı içine gömer,
-böylece ilk açılışta ve internet yokken de harita dolu gelir.
-
-Kullanım (proje klasöründe):  python3 scripts/fetch_points.py
-Sadece Python'un kendi kütüphanelerini kullanır, ek kurulum gerekmez.
-Veri: © OpenStreetMap katkıcıları (ODbL).
-"""
+# Ankara geri donusum noktalarini OSM'den cekip assets/recycling_points.json'a yazar.
+# python3 scripts/fetch_points.py
+# Veri: (c) OpenStreetMap katkicilari (ODbL)
 import json
 import sys
 import time
@@ -15,7 +10,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-BBOX = "39.80,32.60,40.05,33.05"  # güney, batı, kuzey, doğu (Ankara merkez)
+BBOX = "39.80,32.60,40.05,33.05"
 QUERY = f"""[out:json][timeout:120];
 (
   nwr["amenity"="recycling"]({BBOX});
@@ -47,13 +42,13 @@ def download():
                 with urllib.request.urlopen(req, timeout=180) as r:
                     body = r.read().decode("utf-8").lstrip()
                 if not body.startswith("{"):
-                    print("  JSON gelmedi (sunucu meşgul olabilir), sıradaki deneniyor…")
+                    print("  JSON gelmedi, sonraki sunucu")
                     continue
                 return json.loads(body)["elements"]
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:
                 print(f"  olmadı: {e}")
         if attempt == 0:
-            print("Tüm sunucular meşgul; 20 sn bekleyip tekrar denenecek…")
+            print("Sunucular meşgul, 20 sn sonra tekrar")
             time.sleep(20)
     sys.exit("Hiçbir sunucuya ulaşılamadı. Birkaç dakika sonra tekrar deneyin.")
 
@@ -103,10 +98,9 @@ def main():
     counts = {}
     for p in points:
         counts[KIND_LABEL[p["kind"]]] = counts.get(KIND_LABEL[p["kind"]], 0) + 1
-    print(f"\n{len(points)} nokta yazıldı → {out}")
+    print(f"\n{len(points)} nokta yazıldı: {out}")
     for k, v in sorted(counts.items(), key=lambda x: -x[1]):
         print(f"  {k}: {v}")
-    print("\nŞimdi: git add . && git commit -m 'Ankara noktaları eklendi' && git push")
 
 
 if __name__ == "__main__":

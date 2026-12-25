@@ -1,4 +1,3 @@
-// Konum ve fotoğraf yardımcıları (birden çok ekran kullanır).
 import 'dart:io';
 
 import 'package:geolocator/geolocator.dart';

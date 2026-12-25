@@ -1,4 +1,3 @@
-// "Nereye atarım?", "Sorun bildir" ekranları ve geri dönüşüm noktası detay penceresi.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -13,7 +12,6 @@ import 'reports.dart';
 
 const Color _green = Color(0xFF21865B);
 
-/// Resmî bir bağlantıyı telefonun tarayıcısında açar.
 Future<void> openOfficialLink(BuildContext context, String url) async {
   final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
   if (!ok && context.mounted) {
@@ -21,7 +19,6 @@ Future<void> openOfficialLink(BuildContext context, String url) async {
   }
 }
 
-/// Resmî haritalar kartı (DOA, belediye kent rehberi)
 class OfficialLinksCard extends StatelessWidget {
   const OfficialLinksCard({super.key});
 
@@ -48,9 +45,6 @@ class OfficialLinksCard extends StatelessWidget {
       );
 }
 
-// ---------------------------------------------------------------- Nereye atarım?
-/// Kullanıcı atık türünü seçer; en yakın uygun noktalar listelenir.
-/// Bir noktaya dokunulursa o nokta geri döndürülür (harita oraya gider).
 class WasteGuideScreen extends StatefulWidget {
   const WasteGuideScreen({super.key, required this.points, this.position});
   final List<RecyclePoint> points;
@@ -186,7 +180,6 @@ class _WasteGuideScreenState extends State<WasteGuideScreen> {
       );
 }
 
-// ---------------------------------------------------------------- Sorun bildir
 class ReportScreen extends StatefulWidget {
   const ReportScreen({super.key, this.initialLocation, this.initialNote = ''});
   final LatLng? initialLocation;
@@ -331,9 +324,6 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 }
 
-// ---------------------------------------------------------------- Nokta detayı
-/// Geri dönüşüm noktasına dokununca açılan alt pencere.
-/// "Sorun bildir" seçilirse true döner.
 Future<bool?> showPointSheet(BuildContext context, RecyclePoint p, {LatLng? position}) {
   final labels = p.materialLabels;
   return showModalBottomSheet<bool>(
@@ -381,7 +371,6 @@ Future<bool?> showPointSheet(BuildContext context, RecyclePoint p, {LatLng? posi
   );
 }
 
-// ---------------------------------------------------------------- Bildirim kartı
 class ReportCard extends StatelessWidget {
   const ReportCard({super.key, required this.report, required this.onToggleResolved, required this.onDelete});
   final Report report;

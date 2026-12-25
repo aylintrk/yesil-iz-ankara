@@ -1,15 +1,6 @@
 rules_version = '2';
 
-// Yeşil İz Ankara – Firestore güvenlik kuralları
-// Firebase konsolu → Firestore → Rules sekmesine bu dosyanın TAMAMINI yapıştırıp "Publish" deyin.
-//
-// Özet:
-//  - Herkes yerleri, yorumları ve sorun bildirimlerini OKUYABİLİR.
-//  - Yazmak için (takma adla, anonim) giriş gerekir.
-//  - Herkes yalnızca KENDİ yorumunu yazar/siler; kişi başı yer başına tek yorum.
-//  - Kimse başkasının yorumunu veya bildirimini değiştiremez.
-//  - "Sıfır Atık Belgeli" (certified) alanını yalnızca yönetici konsoldan ayarlar.
-//  - Alan adları ve uzunlukları sınırlıdır (spam ve bozuk veriyi önlemek için).
+// Yeşil İz Ankara - Firestore kuralları
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -21,7 +12,7 @@ service cloud.firestore {
     function latOk(v) { return v is number && v >= -90 && v <= 90; }
     function lonOk(v) { return v is number && v >= -180 && v <= 180; }
 
-    // ---------------------------------------------------------- takma adlar
+    // takma adlar
     match /users/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() && uid == me()
@@ -30,7 +21,7 @@ service cloud.firestore {
       allow delete: if signedIn() && uid == me();
     }
 
-    // ---------------------------------------------------------- yerler
+    // yerler
     match /places/{placeId} {
       allow read: if true;
       allow create: if signedIn()
@@ -43,11 +34,11 @@ service cloud.firestore {
         && lonOk(request.resource.data.lon)
         && str(request.resource.data.authorName, 30)
         && request.resource.data.createdAt == request.time;
-      // certified gibi alanları yalnızca yönetici konsoldan değiştirir
+      // certified sadece konsoldan
       allow update: if false;
       allow delete: if signedIn() && resource.data.createdBy == me();
 
-      // ------------------------------------------------------ yorumlar (belge kimliği = yazanın uid'i)
+      // yorumlar, doc id = uid
       match /reviews/{reviewerId} {
         allow read: if true;
         allow create, update: if signedIn() && reviewerId == me()
@@ -65,12 +56,12 @@ service cloud.firestore {
       }
     }
 
-    // Haritadaki ortalama puanlar için tüm yorumları birlikte okumaya izin ver
+    // collectionGroup sorgusu için
     match /{path=**}/reviews/{reviewerId} {
       allow read: if true;
     }
 
-    // ---------------------------------------------------------- sorun bildirimleri
+    // sorun bildirimleri
     match /reports/{reportId} {
       allow read: if true;
       allow create: if signedIn()
@@ -84,15 +75,15 @@ service cloud.firestore {
         && request.resource.data.resolved == false
         && str(request.resource.data.authorName, 30)
         && request.resource.data.createdAt == request.time;
-      // sadece bildirimi yapan kişi "çözüldü" işaretleyebilir, başka alan değiştirilemez
+      // sadece resolved değişebilir
       allow update: if signedIn() && resource.data.createdBy == me()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolved'])
         && request.resource.data.resolved is bool;
       allow delete: if signedIn() && resource.data.createdBy == me();
     }
 
-    // ---------------------------------------------------------- uygunsuz yorum bildirimleri
-    // Kimlik: <placeId>_<yorum sahibinin uid'i>_<bildirenin uid'i> → kişi başı bir bildirim
+    // uygunsuz yorum bildirimleri
+    // id: placeId_reviewUid_uid
     match /flags/{flagId} {
       allow read: if signedIn();
       allow create: if signedIn()
