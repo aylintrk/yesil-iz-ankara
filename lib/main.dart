@@ -74,7 +74,6 @@ class _HomePageState extends State<HomePage> {
   bool _showPoints = true;
   bool _showReports = true;
 
-  // firebase
   List<Place> _places = [];
   Map<String, List<Review>> _reviewsByPlace = {};
   List<SharedReport> _sharedReports = [];
@@ -129,9 +128,6 @@ class _HomePageState extends State<HomePage> {
         ),
       ));
 
-  // ---- qr
-
-  // telefonun kendi kamerasiyla okutulan yesiliz:// linkleri uygulamayi acar
   void _listenLinks() {
     try {
       final links = AppLinks();
@@ -176,7 +172,6 @@ class _HomePageState extends State<HomePage> {
       await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => BinScreen(bin: info!, canRegister: canRegister)));
       return;
     }
-    // mekan
     Place? place;
     for (final p in _places) {
       if (p.id == t.id) place = p;
@@ -193,7 +188,6 @@ class _HomePageState extends State<HomePage> {
     if (mounted) await _openPlace(place, viaQr: true);
   }
 
-  /// basili qr'daki mekan henuz kayitli degilse, mekandaki kisinin konumuyla kaydeder
   Future<Place?> _registerPlaceFromQr(QrTarget t) async {
     if (!Community.instance.ready) {
       _snack('Bu mekân için internet bağlantısı gerekli.');
@@ -237,7 +231,6 @@ class _HomePageState extends State<HomePage> {
         builder: (_) => QrLabelsScreen(bins: _bins, places: _places, onAddBin: _addDemoBin),
       ));
 
-  /// demo kutu: ad + tur + haritadan konum
   Future<void> _addDemoBin(BuildContext ctx) async {
     if (!Community.instance.ready) {
       _snack('Kutu eklemek için internet bağlantısı gerekli.');
@@ -312,7 +305,6 @@ class _HomePageState extends State<HomePage> {
       _pointsFetchedAt = cached.fetchedAt;
       _loading = false;
     });
-    // 7 günden eskiyse güncelle
     final old = cached.fetchedAt == null || DateTime.now().difference(cached.fetchedAt!).inDays >= 7;
     if (old) _refreshPoints(silent: cached.points.isNotEmpty);
   }
@@ -1056,7 +1048,7 @@ class ProfilePage extends StatelessWidget {
       StatCard(label: 'Değerlendirmesi tamamlanan', value: '$answered', icon: Icons.verified_outlined),
       const SizedBox(height: 20),
       const ListTile(leading: Icon(Icons.shield_outlined), title: Text('Gizlilik'), subtitle: Text('Konum yalnızca siz istediğinizde alınır. Paylaştığınız değerlendirme, yorum ve bildirimler takma adınızla herkese görünür; fotoğraflar telefonda kalır, paylaşılmaz.')),
-      const ListTile(leading: Icon(Icons.info_outline), title: Text('Prototip hakkında'), subtitle: Text('Puanlar kullanıcı öz değerlendirmesidir; resmî sertifika veya uzman onayı anlamına gelmez.')),
+      const ListTile(leading: Icon(Icons.info_outline), title: Text('Hakkında'), subtitle: Text('Puanlar kullanıcı öz değerlendirmesidir; resmî sertifika veya uzman onayı anlamına gelmez.')),
     ]);
   }
 }

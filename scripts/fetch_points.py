@@ -1,7 +1,4 @@
 #!/usr/bin/env python3
-# Ankara geri donusum noktalarini OSM'den cekip assets/recycling_points.json'a yazar.
-# python3 scripts/fetch_points.py
-# Veri: (c) OpenStreetMap katkicilari (ODbL)
 import json
 import sys
 import time
@@ -31,7 +28,6 @@ KIND_LABEL = {
     "recycling": "Geri dönüşüm kumbarası",
 }
 
-
 def download():
     for attempt in range(2):
         for url in SERVERS:
@@ -51,7 +47,6 @@ def download():
             print("Sunucular meşgul, 20 sn sonra tekrar")
             time.sleep(20)
     sys.exit("Hiçbir sunucuya ulaşılamadı. Birkaç dakika sonra tekrar deneyin.")
-
 
 def convert(e):
     tags = e.get("tags", {})
@@ -85,7 +80,6 @@ def convert(e):
         "note": note,
     }
 
-
 def main():
     points = [p for p in (convert(e) for e in download()) if p]
     out = Path(__file__).resolve().parent.parent / "assets" / "recycling_points.json"
@@ -101,7 +95,6 @@ def main():
     print(f"\n{len(points)} nokta yazıldı: {out}")
     for k, v in sorted(counts.items(), key=lambda x: -x[1]):
         print(f"  {k}: {v}")
-
 
 if __name__ == "__main__":
     main()

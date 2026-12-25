@@ -1,7 +1,5 @@
 rules_version = '2';
 
-// Yeşil İz Ankara - Firestore kuralları
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -12,7 +10,6 @@ service cloud.firestore {
     function latOk(v) { return v is number && v >= -90 && v <= 90; }
     function lonOk(v) { return v is number && v >= -180 && v <= 180; }
 
-    // takma adlar
     match /users/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() && uid == me()
@@ -21,7 +18,6 @@ service cloud.firestore {
       allow delete: if signedIn() && uid == me();
     }
 
-    // yerler
     match /places/{placeId} {
       allow read: if true;
       allow create: if signedIn()
@@ -34,11 +30,9 @@ service cloud.firestore {
         && lonOk(request.resource.data.lon)
         && str(request.resource.data.authorName, 30)
         && request.resource.data.createdAt == request.time;
-      // certified sadece konsoldan
       allow update: if false;
       allow delete: if signedIn() && resource.data.createdBy == me();
 
-      // yorumlar, doc id = uid
       match /reviews/{reviewerId} {
         allow read: if true;
         allow create, update: if signedIn() && reviewerId == me()
@@ -57,12 +51,10 @@ service cloud.firestore {
       }
     }
 
-    // collectionGroup sorgusu için
     match /{path=**}/reviews/{reviewerId} {
       allow read: if true;
     }
 
-    // sorun bildirimleri
     match /reports/{reportId} {
       allow read: if true;
       allow create: if signedIn()
@@ -76,15 +68,12 @@ service cloud.firestore {
         && request.resource.data.resolved == false
         && str(request.resource.data.authorName, 30)
         && request.resource.data.createdAt == request.time;
-      // sadece resolved değişebilir
       allow update: if signedIn() && resource.data.createdBy == me()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resolved'])
         && request.resource.data.resolved is bool;
       allow delete: if signedIn() && resource.data.createdBy == me();
     }
 
-    // uygunsuz yorum bildirimleri
-    // id: placeId_reviewUid_uid
     match /flags/{flagId} {
       allow read: if signedIn();
       allow create: if signedIn()
@@ -96,8 +85,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow update, delete: if false;
     }
-  
-    // qr kutulari
+
     match /bins/{binId} {
       allow read: if true;
       allow create: if signedIn() && binId.size() <= 120
@@ -112,7 +100,6 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.createdBy == me();
     }
 
-    // kutu durum bildirimleri
     match /binReports/{reportId} {
       allow read: if true;
       allow create: if signedIn()
@@ -125,7 +112,6 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // yesil puan: hedef + kisi + tur icin gunde bir kayit (id tekrar edemez)
     match /greenActions/{actionId} {
       allow read: if signedIn() && resource.data.uid == me();
       allow create: if signedIn()

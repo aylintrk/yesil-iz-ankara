@@ -1,13 +1,10 @@
-// QR icerigi, okuyucu ve etiket ekranlari
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-// ---- qr icerigi: yesiliz://kutu/<id>?ad=..&tur=..  ve  yesiliz://mekan/<id>?ad=..
-
 class QrTarget {
   const QrTarget({required this.type, required this.id, this.name = '', this.kind = ''});
-  final String type; // kutu / mekan
+  final String type;
   final String id;
   final String name;
   final String kind;
@@ -37,8 +34,6 @@ class QrTarget {
   }
 }
 
-// ---- kutu turleri
-
 class BinKind {
   const BinKind(this.label, this.icon, this.yes, this.no);
   final String label;
@@ -59,9 +54,6 @@ const Map<String, BinKind> binKinds = {
 
 BinKind binKindOf(String k) => binKinds[k] ?? binKinds['karma']!;
 
-// ---- okuyucu
-
-/// Okunan gecerli QR'i geri dondurur.
 class QrScanScreen extends StatefulWidget {
   const QrScanScreen({super.key});
 
@@ -139,9 +131,6 @@ class _QrScanScreenState extends State<QrScanScreen> {
   }
 }
 
-// ---- etiket
-
-/// Yazdirilabilir QR etiketi
 class QrLabel extends StatelessWidget {
   const QrLabel({super.key, required this.target, required this.title, required this.subtitle});
   final QrTarget target;

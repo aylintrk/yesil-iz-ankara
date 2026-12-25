@@ -58,7 +58,6 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             ),
           ],
         ),
-        // iğnenin ucu merkeze gelsin diye
         const IgnorePointer(
           child: Center(
             child: Padding(

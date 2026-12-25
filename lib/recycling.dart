@@ -1,4 +1,3 @@
-// Geri dönüşüm noktaları. Veri: © OpenStreetMap katkıcıları (ODbL)
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -42,7 +41,7 @@ class RecyclePoint {
 
   final String id;
   final String name;
-  final String kind; // recycling, centre, bottle_return, disposal
+  final String kind;
   final double lat;
   final double lon;
   final List<String> materials;
@@ -71,7 +70,6 @@ class RecyclePoint {
         _ => Icons.recycling,
       };
 
-  // null: OSM'de malzeme bilgisi yok
   bool? accepts(WasteType type) {
     if (type.id == 'doa') return kind == 'bottle_return';
     if (kind == 'centre') return true;
@@ -138,7 +136,6 @@ class RecyclePoint {
 
 class RecycleStore {
   static const _key = 'yesil_iz_recycle_v1';
-  // Ankara merkez (güney, batı, kuzey, doğu)
   static const _bbox = '39.80,32.60,40.05,33.05';
   static const _servers = [
     'https://overpass-api.de/api/interpreter',
@@ -184,14 +181,12 @@ out center tags;
     Object? lastError;
     for (final url in _servers) {
       try {
-        // POST ile gönderince bazı sunucular boş dönüyor, GET kullanıyoruz
         final uri = Uri.parse(url).replace(queryParameters: {'data': _query});
         final res = await http
             .get(uri, headers: {'User-Agent': 'YesilIzAnkara/0.2 (egitim projesi)'})
             .timeout(const Duration(seconds: 100));
         final body = utf8.decode(res.bodyBytes).trimLeft();
         if (res.statusCode != 200 || !body.startsWith('{')) {
-          // sunucu meşgulse JSON yerine hata sayfası geliyor
           lastError = 'HTTP ${res.statusCode}';
           continue;
         }

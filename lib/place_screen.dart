@@ -1,4 +1,3 @@
-// Yer sayfası ve yorumlar
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -129,7 +128,6 @@ class PlaceScreen extends StatelessWidget {
   const PlaceScreen({super.key, required this.place, required this.openDetailedEvaluation, this.viaQr = false});
   final Place place;
 
-  /// mekandaki qr okutularak acildiysa
   final bool viaQr;
 
   static const double nearMeters = 100;
@@ -143,7 +141,6 @@ class PlaceScreen extends StatelessWidget {
     }
   }
 
-  // qr ile acildiysa ve gercekten yakindaysa yorum "yerinde" sayilir
   Future<bool> _verifiedNow() async {
     if (!viaQr) return false;
     final d = await _distance();

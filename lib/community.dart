@@ -1,4 +1,3 @@
-// Firebase: giriş, yerler, yorumlar, bildirimler
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -16,7 +15,6 @@ class QuickQuestion {
   final String badge;
 }
 
-// Kafe hızlı kontrol soruları
 const List<QuickQuestion> quickQuestions = [
   QuickQuestion('own_cup', '☕', 'Kendi bardağını/kabını getirene indirim veya kabul var mı?', 'Kendi bardağın'),
   QuickQuestion('no_plastic', '🥤', 'Pipet ve plastik çatal-bıçak istenmeden verilmiyor mu?', 'Plastiksiz servis'),
@@ -26,7 +24,6 @@ const List<QuickQuestion> quickQuestions = [
   QuickQuestion('low_packaging', '🛍️', 'Paket servis az ambalajlı veya geri dönüştürülebilir mi?', 'Az ambalaj'),
 ];
 
-// evet oranı * 100, bilmiyorum (null) sayılmaz
 double? quickScore(Map<String, bool?> answers) {
   final known = answers.values.whereType<bool>().toList();
   if (known.isEmpty) return null;
@@ -53,7 +50,6 @@ class Place {
   final String createdBy;
   final String description;
 
-  // sadece konsoldan işaretleniyor
   final bool certified;
 
   factory Place.fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
@@ -88,13 +84,13 @@ class Review {
   final String placeId;
   final String uid;
   final String authorName;
-  final double score; // 0-100
-  final String mode; // quick / detailed
+  final double score;
+  final String mode;
   final String comment;
   final Map<String, bool?> quick;
   final Map<String, int?> answers;
   final DateTime? createdAt;
-  final bool verified; // qr okutup yerinde yapilan degerlendirme
+  final bool verified;
 
   String get key => '${placeId}_$uid';
 
@@ -158,7 +154,6 @@ class SharedReport {
 
 const int hideAfterFlags = 3;
 
-// Yeşil Yıldız şartları
 const double starMinScore = 90;
 const int starMinReviews = 3;
 
@@ -204,7 +199,6 @@ class Community {
   FirebaseFirestore get _db => FirebaseFirestore.instance;
   String? get uid => ready ? FirebaseAuth.instance.currentUser?.uid : null;
 
-  // bağlanamazsa uygulama yerel modda devam ediyor
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     nickname = prefs.getString(_nickKey) ?? '';
@@ -217,7 +211,6 @@ class Community {
     }
   }
 
-  // anonim giriş
   Future<String> ensureSignedIn() async {
     if (!ready) throw Exception('Bulut bağlantısı yok.');
     final auth = FirebaseAuth.instance;
@@ -256,7 +249,6 @@ class Community {
   Stream<List<SharedReport>> reports() =>
       _db.collection('reports').snapshots().map((s) => s.docs.map(SharedReport.fromDoc).toList());
 
-  // yorum sahibi uid -> bildirim sayısı
   Stream<Map<String, int>> flagCounts(String placeId) =>
       _db.collection('flags').where('placeId', isEqualTo: placeId).snapshots().map((s) {
         final m = <String, int>{};
@@ -291,7 +283,6 @@ class Community {
     });
   }
 
-  // her kullanıcının bir yerde tek yorumu var (doc id = uid)
   Future<void> saveReview({
     required String placeId,
     required double score,
@@ -361,12 +352,9 @@ class Community {
     await _db.collection('reports').doc(id).delete();
   }
 
-  // ---- qr: kutular, kutu durumlari, yesil puan
-
   Stream<List<Bin>> bins() =>
       _db.collection('bins').snapshots().map((s) => s.docs.map(Bin.fromDoc).toList());
 
-  // son 24 saatin kutu bildirimleri
   Stream<List<BinReport>> recentBinReports() => _db
       .collection('binReports')
       .where('createdAt', isGreaterThan: Timestamp.fromDate(DateTime.now().subtract(const Duration(hours: 24))))
@@ -406,7 +394,6 @@ class Community {
     });
   }
 
-  /// Gunde bir kez. Ayni gun ikinci kez denenirse false doner.
   Future<bool> addGreenAction({required String target, required String kind}) async {
     final me = await ensureSignedIn();
     final day = dayKey(DateTime.now());
@@ -422,7 +409,7 @@ class Community {
       });
       return true;
     } on FirebaseException catch (e) {
-      if (e.code == 'permission-denied') return false; // bugun zaten yapilmis
+      if (e.code == 'permission-denied') return false;
       rethrow;
     }
   }
@@ -435,11 +422,8 @@ class Community {
   }
 }
 
-// ---- qr modelleri
-
 const int greenPointsPerAction = 10;
 
-/// UTC gun anahtari, ornek 20261225 (kurallar request.time ile ayni sekilde hesapliyor)
 int dayKey(DateTime t) {
   final u = t.toUtc();
   return u.year * 10000 + u.month * 100 + u.day;
@@ -472,7 +456,7 @@ class Bin {
 class BinReport {
   BinReport({required this.binId, required this.status, required this.createdAt, this.authorName = ''});
   final String binId;
-  final String status; // full, broken, wrong, ok
+  final String status;
   final DateTime createdAt;
   final String authorName;
 
@@ -487,7 +471,6 @@ class BinReport {
   }
 }
 
-/// Kutunun son 24 saatteki durumu. Son "bosaltildi" bildiriminden sonrakiler sayilir.
 class BinStatus {
   BinStatus({required this.full, required this.broken, required this.wrong, this.lastOk});
   final int full;
@@ -497,7 +480,6 @@ class BinStatus {
 
   bool get isEmpty => full == 0 && broken == 0 && wrong == 0;
 
-  /// 0 iyi, 1 dikkat, 2 dolu/kirik
   int get level => (full >= 2 || broken >= 1) ? 2 : (full == 1 || wrong >= 1) ? 1 : 0;
 }
 

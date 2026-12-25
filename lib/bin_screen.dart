@@ -1,4 +1,3 @@
-// QR ile acilan kutu sayfasi
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -9,7 +8,6 @@ import 'recycling.dart';
 
 const Color _green = Color(0xFF21865B);
 
-/// "Atik biraktim" icin kutuya en fazla bu kadar yakin olunmali
 const double dropMaxMeters = 50;
 
 class BinInfo {
@@ -26,7 +24,6 @@ class BinScreen extends StatefulWidget {
   const BinScreen({super.key, required this.bin, this.canRegister = false});
   final BinInfo bin;
 
-  /// kutu kayitli degilse "konumumla kaydet" gosterilsin mi
   final bool canRegister;
 
   @override
@@ -209,7 +206,6 @@ class _ReportChip extends StatelessWidget {
   Widget build(BuildContext context) => ActionChip(avatar: Icon(icon, size: 18), label: Text(label), onPressed: onTap);
 }
 
-/// QR etiketleri: kayitli kutular ve mekanlar + demo kutu ekleme
 class QrLabelsScreen extends StatelessWidget {
   const QrLabelsScreen({super.key, required this.bins, required this.places, required this.onAddBin});
   final List<Bin> bins;
